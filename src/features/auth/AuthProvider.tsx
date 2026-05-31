@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LoginInfo } from '../../types/domain'
 import { apiClient } from '../../services/client'
 import { AuthContext, type AuthContextValue } from './AuthContext'
+import type { LoginInfo } from '../../services/contracts'
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<LoginInfo | null>(null)

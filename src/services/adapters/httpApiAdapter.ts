@@ -3,31 +3,20 @@ import type {
   AuthService,
   FileService,
   FolderService,
-  ShareService,
-  UsageService,
-  UploadInput,
 } from '../contracts'
 import type {
   ApiResponse,
-  FileItem,
-  FileListResult,
-  FolderItem,
   ID,
   AuthReturn,
-  PublicShareView,
-  ShareLink,
-  StorageUsage,
-  LogoutReturn,
+  BasicReturn,
+  NodeContentReturn,
+  NodeContent,
+  FileItem,
+  FolderItem,
 } from '../../types/domain'
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
   body?: BodyInit | Record<string, unknown>
-}
-
-type NodeChildrenResponse = {
-  folders?: FolderItem[]
-  files?: FileItem[]
-  nodes?: Array<FolderItem | FileItem>
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -39,25 +28,6 @@ function isApiResponse<T>(value: unknown): value is ApiResponse<T> {
   return typeof value.success === 'boolean'
 }
 
-function isFolderItem(node: unknown): node is FolderItem {
-  return (
-    isObject(node) &&
-    typeof node.id === 'string' &&
-    typeof node.name === 'string' &&
-    'parentId' in node
-  )
-}
-
-function isFileItem(node: unknown): node is FileItem {
-  return (
-    isObject(node) &&
-    typeof node.id === 'string' &&
-    typeof node.name === 'string' &&
-    'mimeType' in node &&
-    'sizeBytes' in node
-  )
-}
-
 class HttpApiAdapter implements ApiServices {
   private readonly baseUrl: string
   private sessionToken = ''
@@ -66,8 +36,6 @@ class HttpApiAdapter implements ApiServices {
   public readonly auth: AuthService
   public readonly files: FileService
   public readonly folders: FolderService
-  public readonly shares: ShareService
-  public readonly usage: UsageService
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl
@@ -97,17 +65,84 @@ class HttpApiAdapter implements ApiServices {
 
         return response
       },
-      logout: async (): Promise<LogoutReturn> => {
-        return await this.request<LogoutReturn>('/auth/logout', {
+      logout: async (): Promise<BasicReturn> => {
+        return await this.request<BasicReturn>('/auth/logout', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${this.sessionToken}`,
           },
         })
       },
-      logoutAll: async (): Promise<LogoutReturn> => {
-        return await this.request<LogoutReturn>('/auth/logout-all', {
+      logoutAll: async (): Promise<BasicReturn> => {
+        return await this.request<BasicReturn>('/auth/logout-all', {
           method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+    }
+
+    this.folders = {
+      content: async (id: string): Promise<NodeContent> => {
+        const response = await this.request<NodeContentReturn>(
+          `/nodes/${id}/content`,
+          {
+            headers: {
+              Authorization: `Bearer ${this.sessionToken}`,
+            },
+          }
+        )
+
+        if (!response.success) {
+          throw new Error(response.error.message)
+        }
+
+        return response.data.nodes
+      },
+
+      create: async (
+        name: string,
+        parentId: ID | null
+      ): Promise<BasicReturn> => {
+        return this.request<BasicReturn>('/folders', {
+          method: 'POST',
+          body: { name, parentId: parentId ?? undefined },
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      listTrash: async (): Promise<FolderItem[]> => {
+        return this.request<FolderItem[]>('/folders/trash', {
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      delete: async (folderId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/folders/${folderId}`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      restore: async (folderId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/folders/${folderId}/restore`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      purge: async (folderId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/folders/${folderId}/purge`, {
+          method: 'DELETE',
           headers: {
             Authorization: `Bearer ${this.sessionToken}`,
           },
@@ -116,180 +151,49 @@ class HttpApiAdapter implements ApiServices {
     }
 
     this.files = {
-      list: async (folderId: ID | null): Promise<FileListResult> => {
-        const nodeId = folderId ?? 'root'
-        const res = await this.request<NodeChildrenResponse>(
-          `/nodes/${encodeURIComponent(nodeId)}/children`
-        )
-
-        if (Array.isArray(res.folders) || Array.isArray(res.files)) {
-          return {
-            folders: res.folders ?? [],
-            files: res.files ?? [],
-          }
-        }
-
-        const nodes = Array.isArray(res.nodes) ? res.nodes : []
-        return {
-          folders: nodes.filter(isFolderItem),
-          files: nodes.filter(isFileItem),
-        }
-      },
-      // folderContent:
       listTrash: async (): Promise<FileItem[]> => {
-        const trash = await this.request<Array<FolderItem | FileItem>>('/trash')
-        return trash.filter(isFileItem)
-      },
-      upload: async (input: UploadInput): Promise<FileItem> => {
-        const form = new FormData()
-        if (input.folderId) {
-          form.append('parentId', input.folderId)
-        }
-        const bytes = new Uint8Array(Math.max(1, input.sizeBytes))
-        form.append(
-          'file',
-          new File([bytes], input.name, { type: input.mimeType })
-        )
-
-        return this.request<FileItem>('/files', {
-          method: 'POST',
-          body: form,
-        })
-      },
-      rename: async (fileId: ID, newName: string): Promise<FileItem> => {
-        return this.request<FileItem>(`/nodes/${encodeURIComponent(fileId)}`, {
-          method: 'PATCH',
-          body: { name: newName },
-        })
-      },
-      move: async (
-        fileId: ID,
-        targetFolderId: ID | null
-      ): Promise<FileItem> => {
-        return this.request<FileItem>(`/nodes/${encodeURIComponent(fileId)}`, {
-          method: 'PATCH',
-          body: { parentId: targetFolderId },
-        })
-      },
-      delete: async (fileId: ID): Promise<void> => {
-        await this.request<void>(`/nodes/${encodeURIComponent(fileId)}`, {
-          method: 'DELETE',
-        })
-      },
-      restore: async (fileId: ID): Promise<void> => {
-        await this.request<void>(
-          `/nodes/${encodeURIComponent(fileId)}/restore`,
-          {
-            method: 'POST',
-          }
-        )
-      },
-      purge: async (fileId: ID): Promise<void> => {
-        await this.request<void>(
-          `/nodes/${encodeURIComponent(fileId)}/permanent`,
-          {
-            method: 'DELETE',
-          }
-        )
-      },
-    }
-
-    this.folders = {
-      tree: async (): Promise<FolderItem[]> => {
-        const root = await this.request<FolderItem>('/nodes/root')
-        const children = await this.request<NodeChildrenResponse>(
-          '/nodes/root/children'
-        )
-
-        const folders = Array.isArray(children.folders)
-          ? children.folders
-          : (children.nodes ?? []).filter(isFolderItem)
-
-        return [root, ...folders]
-      },
-      listTrash: async (): Promise<FolderItem[]> => {
-        const trash = await this.request<Array<FolderItem | FileItem>>('/trash')
-        return trash.filter(isFolderItem)
-      },
-      create: async (
-        name: string,
-        parentId: ID | null
-      ): Promise<FolderItem> => {
-        return this.request<FolderItem>('/folders', {
-          method: 'POST',
-          body: { name, parentId: parentId ?? undefined },
+        return this.request<FileItem[]>('/files/trash', {
           headers: {
             Authorization: `Bearer ${this.sessionToken}`,
           },
         })
       },
-      rename: async (folderId: ID, newName: string): Promise<FolderItem> => {
-        return this.request<FolderItem>(
-          `/nodes/${encodeURIComponent(folderId)}`,
-          {
-            method: 'PATCH',
-            body: { name: newName },
-          }
-        )
-      },
-      move: async (
-        folderId: ID,
-        targetParentId: ID | null
-      ): Promise<FolderItem> => {
-        return this.request<FolderItem>(
-          `/nodes/${encodeURIComponent(folderId)}`,
-          {
-            method: 'PATCH',
-            body: { parentId: targetParentId },
-          }
-        )
-      },
-      delete: async (folderId: ID): Promise<void> => {
-        await this.request<void>(`/nodes/${encodeURIComponent(folderId)}`, {
-          method: 'DELETE',
-        })
-      },
-      restore: async (folderId: ID): Promise<void> => {
-        await this.request<void>(
-          `/nodes/${encodeURIComponent(folderId)}/restore`,
-          {
-            method: 'POST',
-          }
-        )
-      },
-      purge: async (folderId: ID): Promise<void> => {
-        await this.request<void>(
-          `/nodes/${encodeURIComponent(folderId)}/permanent`,
-          {
-            method: 'DELETE',
-          }
-        )
-      },
-    }
 
-    this.shares = {
-      list: async (): Promise<ShareLink[]> => {
-        return this.request<ShareLink[]>('/shares')
-      },
-      create: async input => {
-        return this.request<ShareLink>('/shares', {
+      upload: async (input): Promise<FileItem> => {
+        return this.request<FileItem>('/files', {
           method: 'POST',
           body: input,
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
         })
       },
-      revoke: async (linkId: ID): Promise<void> => {
-        await this.request<void>(`/shares/${encodeURIComponent(linkId)}`, {
-          method: 'DELETE',
-        })
-      },
-      getPublic: async (token: string): Promise<PublicShareView> => {
-        return this.request<PublicShareView>(`/shares/public/${token}`)
-      },
-    }
 
-    this.usage = {
-      getUsage: async (): Promise<StorageUsage> => {
-        return this.request<StorageUsage>('/usage')
+      delete: async (fileId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/files/${fileId}`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      restore: async (fileId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/files/${fileId}/restore`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
+      },
+
+      purge: async (fileId: ID): Promise<void> => {
+        await this.request<BasicReturn>(`/files/${fileId}/purge`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${this.sessionToken}`,
+          },
+        })
       },
     }
   }

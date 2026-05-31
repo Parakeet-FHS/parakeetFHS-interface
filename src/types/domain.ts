@@ -1,6 +1,7 @@
 import type { LoginInfo } from '../services/contracts'
 
 export type ID = string
+export type NodeKind = 'file' | 'dir'
 
 export type AuthUser = {
   id: ID
@@ -10,53 +11,30 @@ export type AuthUser = {
   loginAttempts: number
 }
 
-export type StorageUsage = {
-  usedBytes: number
-  totalBytes: number
-}
-
-export type FolderItem = {
-  id: ID
+export type Node = {
+  id: string
+  parentId: string | null
+  kind: NodeKind
   name: string
-  parentId: ID | null
+  byteSize: number | null
+  mimeType: string | null
   createdAt: string
-  trashedAt: string | null
+  updatedAt: string
 }
 
-export type FileItem = {
-  id: ID
-  name: string
-  folderId: ID | null
-  sizeBytes: number
-  mimeType: string
-  createdAt: string
-  trashedAt: string | null
+export type NodeContent = {
+  node: Node
+  children: Node[]
 }
 
-export type ShareAccess = 'view' | 'download'
-
-export type ShareLink = {
-  id: ID
-  resourceType: 'file' | 'folder'
-  resourceId: ID
-  token: string
-  expiresAt: string | null
-  access: ShareAccess
-  revokedAt: string | null
-  createdAt: string
+export type FileItem = Node & {
+  kind: 'file'
+  trashedAt?: string
 }
 
-export type PublicShareView = {
-  token: string
-  resourceName: string
-  resourceType: 'file' | 'folder'
-  access: ShareAccess
-  expiresAt: string | null
-}
-
-export type FileListResult = {
-  folders: FolderItem[]
-  files: FileItem[]
+export type FolderItem = Node & {
+  kind: 'dir'
+  trashedAt?: string
 }
 
 export type ApiResponse<T> =
@@ -75,6 +53,7 @@ export type ApiResponse<T> =
     }
 
 export type Message = { message: string }
+export type BasicReturn = ApiResponse<Message>
 
-export type AuthReturn = ApiResponse<LoginInfo>
-export type LogoutReturn = ApiResponse<Message>
+export type AuthReturn = ApiResponse<Message & LoginInfo>
+export type NodeContentReturn = ApiResponse<Message & { nodes: NodeContent }>

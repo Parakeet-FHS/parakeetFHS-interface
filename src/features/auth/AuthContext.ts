@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { LoginInfo } from '../../types/domain'
+import type { LoginInfo } from '../../services/contracts'
 
 export type AuthContextValue = {
   session: LoginInfo | null

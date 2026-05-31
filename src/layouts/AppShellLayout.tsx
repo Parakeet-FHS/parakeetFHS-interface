@@ -13,9 +13,7 @@ import { useAuth } from '../features/auth/AuthContext'
 
 const navItems = [
   { to: '/files', label: 'Files' },
-  { to: '/shared-links', label: 'Shared Links' },
   { to: '/trash', label: 'Trash' },
-  { to: '/settings', label: 'Settings' },
 ]
 
 export function AppShellLayout() {
