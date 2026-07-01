@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { LoginPage } from './features/auth/LoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { RegisterPage } from './features/auth/RegisterPage'
 import { FilesPage } from './features/files/FilesPage'
 import { TrashPage } from './features/trash/TrashPage'
 import { AppShellLayout } from './layouts/AppShellLayout'
@@ -9,6 +10,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShellLayout />}>

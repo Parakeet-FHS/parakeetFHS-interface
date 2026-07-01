@@ -3,21 +3,36 @@ import { apiClient } from '../../services/client'
 import { AuthContext, type AuthContextValue } from './AuthContext'
 import type { LoginInfo } from '../../services/contracts'
 
+let initialRefreshPromise: Promise<LoginInfo | null> | null = null
+
+function refreshInitialSession() {
+  initialRefreshPromise ??= apiClient.auth
+    .refresh()
+    .then(token => (token.success ? token.data : null))
+    .catch(() => null)
+
+  return initialRefreshPromise
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<LoginInfo | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
+
     void (async () => {
-      try {
-        const token = await apiClient.auth.refresh()
-        setSession(token.success ? token.data : null)
-      } catch {
-        setSession(null)
-      } finally {
+      const restoredSession = await refreshInitialSession()
+
+      if (!cancelled) {
+        setSession(restoredSession)
         setLoading(false)
       }
     })()
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const value = useMemo<AuthContextValue>(

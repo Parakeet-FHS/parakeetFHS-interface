@@ -1,14 +1,16 @@
 import {
   Alert,
   Button,
+  Anchor,
   Paper,
   PasswordInput,
+  Group,
   Stack,
   TextInput,
   Title,
 } from '@mantine/core'
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 
 export function LoginPage() {
@@ -60,6 +62,11 @@ export function LoginPage() {
             <Button type="submit" loading={submitting}>
               Sign in
             </Button>
+            <Group justify="center">
+              <Anchor component={Link} to="/register" size="sm">
+                Create an account
+              </Anchor>
+            </Group>
           </Stack>
         </form>
       </Paper>

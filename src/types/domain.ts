@@ -47,7 +47,7 @@ export type ApiResponse<T> =
       success: false
       data?: never
       error: {
-        code: number
+        code: number | string
         message: string
       }
     }
@@ -57,3 +57,13 @@ export type BasicReturn = ApiResponse<Message>
 
 export type AuthReturn = ApiResponse<Message & LoginInfo>
 export type NodeContentReturn = ApiResponse<Message & { nodes: NodeContent }>
+export type NodeReturn = ApiResponse<Message & { node: { node: Node } }>
+export type NodeChildrenReturn = ApiResponse<
+  Message & { children: { children: Node[] } }
+>
+export type TrashedNode = Node & {
+  deletedAt: string
+}
+export type TrashReturn = ApiResponse<
+  Message & { nodes: { nodes: TrashedNode[] } }
+>
