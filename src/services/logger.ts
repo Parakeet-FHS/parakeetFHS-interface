@@ -1,6 +1,11 @@
 type LogContext = Record<string, unknown>
 
 export const logger = {
+  info(message: string, context?: LogContext) {
+    const prefixe = '[INFO]';
+    console.info(`${prefixe}${message}`, context)
+  },
+
   debug(message: string, context?: LogContext) {
     const prefixe = '[DEBUG]';
     console.debug(`${prefixe}${message}`, context)
