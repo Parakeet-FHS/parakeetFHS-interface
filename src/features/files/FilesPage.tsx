@@ -159,7 +159,6 @@ export function FilesPage() {
 
   async function renameNode() {
     if (!editingNode || !draftName.trim()) return
-
     await runAction(async () => {
       await apiClient.nodes.rename(editingNode.id, draftName.trim())
       setEditingNode(null)

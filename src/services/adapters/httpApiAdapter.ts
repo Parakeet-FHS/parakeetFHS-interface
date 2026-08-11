@@ -143,11 +143,11 @@ class HttpApiAdapter implements ApiServices {
         return response.data.children.children
       },
 
-      rename: async (id: ID, name: string): Promise<Node> => {
+      rename: async (id: ID, name: string): Promise<BasicReturn> => {
         return this.patchNode(id, { name })
       },
 
-      move: async (id: ID, parentId: ID | null): Promise<Node> => {
+      move: async (id: ID, parentId: ID | null): Promise<BasicReturn> => {
         return this.patchNode(id, { parentId: parentId ?? '' })
       },
 
@@ -293,7 +293,7 @@ class HttpApiAdapter implements ApiServices {
   private async patchNode(
     id: ID,
     body: { name?: string; parentId?: string }
-  ): Promise<Node> {
+  ): Promise<BasicReturn> {
     const response = await this.request<NodeReturn>(`/nodes/${id}`, {
       method: 'PATCH',
       body,
@@ -304,7 +304,7 @@ class HttpApiAdapter implements ApiServices {
       throw new Error(response.error.message)
     }
 
-    return response.data.node.node
+    return response;
   }
 
   private async request<T>(
