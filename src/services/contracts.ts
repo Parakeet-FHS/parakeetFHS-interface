@@ -55,8 +55,8 @@ export interface FolderService {
 export interface NodeService {
   get(id: ID): Promise<Node>
   children(id: ID): Promise<Node[]>
-  rename(id: ID, name: string): Promise<Node>
-  move(id: ID, parentId: ID | null): Promise<Node>
+  rename(id: ID, name: string): Promise<BasicReturn>
+  move(id: ID, parentId: ID | null): Promise<BasicReturn>
   delete(id: ID): Promise<void>
   restore(id: ID): Promise<void>
   purge(id: ID): Promise<void>
